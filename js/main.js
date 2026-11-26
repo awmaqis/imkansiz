@@ -93,6 +93,7 @@ function beginLevel(L){stopRun();var nt=Object.keys(T).filter(function(i){return
   run.rec={v:1,id:Date.now().toString(36)+Math.floor(origRand()*1e6).toString(36),ts:Date.now(),L:L,seed:seed,jr:IM.jr?1:0,lang:S.lang,dt:run.dt,wh:IM.wh(),nW:IM.W.length,ltm:[],ev:[],res:[]};
   IM.rec=run.rec;Math.random=prng(seed);acc=0;setView('game');inp.value='';inp.focus();hud();}
  if(nt.length)ov('<h2>'+IM.t('lvl')+' '+L+'</h2><h3>'+IM.t('newtask')+'</h3>'+howHtml(nt),[[IM.t('start'),go],[IM.t('menu'),toMenu]]);else go();}
+var RBGATE_EVERY=1,RBGATE_GAP=33; /* küp sınavı: her kaçıncı seviyenin sonunda; küp açıkken yeni kart aralığı (sn) */
 function maxCards(L){return IM.jr?Math.min(4,1+Math.floor(L/8)):Math.min(9,1+Math.floor(L/9));}
 function interval(L){return IM.jr?Math.max(4.5,9-L*.1):Math.max(1.5,7-L*.06);}
 function spawn(){var L=run.L,ids=run.lab?[run.lab]:pool(L),cur=run.cards.map(function(c){return c.type;}),cand=ids.filter(function(i){return cur.indexOf(i)<0;});
@@ -110,6 +111,7 @@ function addCard(type){var def=T[type],L=run.L,n=run.nc++,sp,el=document.createE
  var c={n:n,el:el,spec:sp,type:type,left:sp.ttl,ttl:sp.ttl,done:false,tmEl:el.querySelector('.tm'),barEl:el.querySelector('.bar i'),last:'',pick:-1,wt:0,rm:0};
  function end(ok,msg){if(c.done)return false;c.done=true;var i=run.cards.indexOf(c);if(i>=0)run.cards.splice(i,1);
   if(sp.onResult)sp.onResult(ok);if(sp.gate){if(ok)run.gateDone=true;else run.gateOn=false;}var pts=0;if(!run.lab){run.stress=ok?Math.max(0,run.stress-5-Math.min(5,run.streak>>1)-(IM.jr?3:0)):Math.min(100,run.stress+(IM.jr?10:20));}
+  if(sp.gate&&!ok&&!run.lab)run.stress=100;
   if(ok){run.streak++;if(run.streak>run.maxStreak)run.maxStreak=run.streak;pts=Math.round(100*(1+Math.min(4,run.streak*.25))*(.4+.6*Math.max(0,c.left)/c.ttl));run.score+=pts;}else run.streak=0;
   if(!run.replay&&!run.lab)statAdd(type,ok,c.ttl-c.left);if(IM.sfx)IM.sfx(ok);if(!ok&&!run.replay&&navigator.vibrate){try{navigator.vibrate(60);}catch(_){}}
   if(ok)run.ok++;else run.bad++;if(run.rec&&!run.replay)run.rec.res.push([run.tick,n,type,ok?1:0]);
@@ -133,13 +135,13 @@ function paint(){if(!run)return;run.cards.forEach(function(c){c.barEl.style.widt
  var a=active();run.cards.forEach(function(c){var on=c===a,has=c.el.className.indexOf('act')>=0;if(on&&!has&&c.el.className==='card')c.el.className='card act';else if(!on&&has&&c.el.className==='card act')c.el.className='card';});hud();}
 function step(dt){if(!run||run.paused)return;run.t+=dt;var L=run.L;
  if(run.lab){if(!run.cards.length){run.spawnT-=dt;if(run.spawnT<=0){spawn();run.spawnT=.8;}}}
- else{var wm=Math.min(1,.5+run.t/45*.5),mc=Math.max(1,Math.round(maxCards(L)*wm));run.spawnT-=dt;if((run.cards.length<mc&&run.spawnT<=0)||(!run.cards.length&&run.t>.3)){spawn();run.spawnT=interval(L)*(.85+run.stress/100*.6)/wm*(.7+.6*Math.random());}}
+ else{var wm=Math.min(1,.5+run.t/45*.5),mc=Math.max(1,Math.round(maxCards(L)*wm));run.spawnT-=dt;if((run.cards.length<mc&&run.spawnT<=0)||(!run.cards.length&&run.t>.3)){spawn();run.spawnT=run.cards.some(function(c){return c.type==='rubik';})?RBGATE_GAP:interval(L)*(.85+run.stress/100*.6)/wm*(.7+.6*Math.random());}}
  run.cards.slice().forEach(function(c){c.left-=dt;if(c.spec.update)c.spec.update(dt,c);if(c.done)return;
   if(c.wt&&run.t>=c.wt){c.wt=0;c.el.className='card';}if(c.left<=0)c.fail(IM.t('late'));});
  run.dying=run.dying.filter(function(c){if(run.t<c.rm)return true;if(c.el.parentNode)c.el.parentNode.removeChild(c.el);return false;});
  run.tick++;if(!IM.ff)paint();
- if(!run.lab){if(run.stress>=100){if(run.replay)run.ended='lose';else lose();}else if(run.t>=run.dur&&!run.unlocked){if(!IM.jr&&run.L%10===0&&!run.gateDone){if(!run.gateOn){run.gateOn=true;IM.rbOpt={gate:1};addCard('rubik');}}else{run.unlocked=true;if(!run.replay)unlock();}}
-  if(!run.preDone&&run.L>=6&&run.L%10!==0&&run.t>=run.dur*.55&&!run.unlocked){run.preDone=true;addCard('rubik');}}}
+ if(!run.lab){if(run.stress>=100){if(run.replay)run.ended='lose';else lose();}else if(run.t>=run.dur&&!run.unlocked){if(!IM.jr&&run.L>=T.rubik.unlock&&run.L%RBGATE_EVERY===0&&!run.gateDone){if(!run.gateOn){run.gateOn=true;IM.rbOpt={gate:1};addCard('rubik');run.spawnT=RBGATE_GAP;}}else{run.unlocked=true;if(!run.replay)unlock();}}
+  if(IM.jr&&!run.preDone&&run.L>=6&&run.L%10!==0&&run.t>=run.dur*.55&&!run.unlocked){run.preDone=true;addCard('rubik');}}}
 function unlock(){var L=run.L;S.best=Math.max(S.best,Math.min(MAXL,L+1));S.level=Math.min(MAXL,L+1);IM.save();
  var t=document.getElementById('toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t);}
  t.textContent=(L>=MAXL?(IM.jr?X('Tebrikler! Junior\'ı bitirdin! 🎉 Şimdi büyük İMKANSIZ\'ı deneyebilirsin.','Congratulations! You finished Junior! 🎉 Now you can try the big İMKANSIZ.'):IM.t('finale')):IM.t('unlocked'));t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none';},6000);}
