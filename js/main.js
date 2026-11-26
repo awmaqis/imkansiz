@@ -153,7 +153,7 @@ function fr(){raf=requestAnimationFrame(fr);var n=Date.now(),dt=Math.min(.1,(n-l
 /* ---------- giriş (kayıt edilen eylemler) ---------- */
 function doSubmit(c,v){evt('s',v);if(c.spec.check(v))c.pass();else{c.last=v;c.wrong();}}
 function doDigit(c,n){evt('d',n);choose(c,n-1);}
-function doTab(){var cs=run.cards.filter(function(c){return c.spec.kind!=='custom';});if(!cs.length)return;rbOn=null;evt('T');var i=cs.indexOf(active());run.sel=cs[(i+1)%cs.length];}
+function doTab(){var cs=run.cards.filter(function(c){return c.spec.kind!=='custom';});if(!cs.length)return;rbOn=null;evt('T');if(!run.replay){inp.value='';inp.focus();}var i=cs.indexOf(active());run.sel=cs[(i+1)%cs.length];}
 function doArrow(d){var t=run.cards.filter(function(c){return c.spec.onArrow;})[0];if(!t)return false;evt('A',d);t.spec.onArrow(d,t);return true;}
 function doSpace(){var t=run.cards.filter(function(c){return c.spec.onSpace;})[0];if(!t)return false;evt('S');t.spec.onSpace(t);return true;}
 inp.addEventListener('mousedown',function(){rbOn=null;});
